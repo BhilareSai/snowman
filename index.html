@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>A little snowman, for you</title>
+<meta name="claude:search" content="A quiet, interactive winter scene where you can roll snowballs across soft snowy ground, watch them grow as they collect snow, and stack them to build a cute little snowman with dot eyes, a carrot nose, and twig arms. Throw balls to clash and shatter them, double-click to break them apart, and the snowman waves and sends out tiny floating hearts. Also known as a snowman building game, snow scene, or winter interactive page.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='65' r='28' fill='white'/%3E%3Ccircle cx='50' cy='32' r='20' fill='white'/%3E%3Ccircle cx='44' cy='30' r='2.5' fill='%23111'/%3E%3Ccircle cx='56' cy='30' r='2.5' fill='%23111'/%3E%3Cpolygon points='50,35 65,37 50,39' fill='%23e07040'/%3E%3C/svg%3E">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    background: #0a0a12;
+    font-family: 'Georgia', 'Playfair Display', serif;
+    color: #f0ead6;
+    overflow: hidden;
+    user-select: none;
+    touch-action: none;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+    cursor: grab;
+  }
+  canvas.rolling { cursor: grabbing; }
+
+  #message {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 5%);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    text-align: center;
+    max-width: 90vw;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 1.6s ease-out;
+  }
+  #message.faded { opacity: 0.4; }
+
+  #howto {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 20px);
+    left: calc(env(safe-area-inset-left, 0px) + 20px);
+    z-index: 10;
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    font-size: 12px;
+    color: rgba(240, 234, 214, 0.75);
+    background: rgba(20, 20, 35, 0.55);
+    padding: 12px 16px;
+    border-radius: 14px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border: 1px solid rgba(255,255,255,0.08);
+    letter-spacing: 0.3px;
+    max-width: 240px;
+    line-height: 1.55;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.4s ease-out;
+  }
+  #howto.visible { opacity: 1; }
+  #howto .title {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+    opacity: 0.6;
+    margin-bottom: 6px;
+  }
+  #howto .row { display: block; }
+  @media (max-width: 600px) {
+    #howto { font-size: 11px; padding: 10px 14px; max-width: 200px; }
+  }
+  #message .line {
+    font-size: clamp(18px, 3.2vw, 34px);
+    font-weight: 400;
+    color: #f0ead6;
+    text-shadow: 0 2px 20px rgba(0,0,0,0.6);
+    padding: 8px 16px;
+    font-style: italic;
+    line-height: 1.4;
+    letter-spacing: 0.3px;
+    pointer-events: none;
+  }
+
+
+  #celebration {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    font-family: 'Georgia', serif;
+    font-size: 18px;
+    font-style: italic;
+    color: rgba(240, 234, 214, 0.95);
+    text-shadow: 0 2px 20px rgba(0,0,0,0.6);
+    pointer-events: none;
+    transition: opacity 0.6s;
+    letter-spacing: 0.3px;
+    opacity: 0;
+  }
+  #celebration.visible { opacity: 1; }
+
+  #controls {
+    position: fixed;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    gap: 10px;
+  }
+  #controls button {
+    background: rgba(20, 20, 35, 0.6);
+    color: #f0ead6;
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 10px 22px;
+    border-radius: 24px;
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: background 0.15s, transform 0.1s;
+    letter-spacing: 0.3px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #controls button:hover { background: rgba(50, 55, 80, 0.75); }
+  #controls button:active { transform: translateY(1px); }
+
+  #snowSize {
+    position: fixed;
+    top: 50%;
+    left: calc(env(safe-area-inset-left, 0px) + 20px);
+    transform: translateY(-50%);
+    z-index: 10;
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 11px;
+    color: rgba(240, 234, 214, 0.5);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  #snowSize.visible { opacity: 1; }
+  #snowSize .bar {
+    width: 6px;
+    height: 160px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 3px;
+    overflow: hidden;
+    position: relative;
+  }
+  #snowSize .fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(to top, #ffffff, #c8e0ff);
+    border-radius: 3px;
+    transition: height 0.12s ease-out;
+    box-shadow: 0 0 10px rgba(200,230,255,0.5);
+  }
+  @media (max-width: 600px) {
+    #snowSize .bar { height: 120px; width: 5px; }
+    #snowSize span { display: none; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *,*::before,*::after { animation: none!important; transition: none!important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<div id="message">
+  <div class="line">For you, wherever you are tonight.</div>
+</div>
+
+<div id="howto">
+  <span class="title">Make a snowman</span>
+  <span class="row">· Drag across the snow to roll a snowball</span>
+  <span class="row">· Roll a smaller one and drop it on top</span>
+  <span class="row">· Throw balls to clash and shatter</span>
+  <span class="row">· Double-tap to break</span>
+</div>
+
+
+<div id="snowSize">
+  <span>size</span>
+  <div class="bar"><div class="fill" id="sizeFill" style="height: 0%"></div></div>
+</div>
+
+<div id="celebration"></div>
+
+<div id="controls">
+  <button id="reset">Start over</button>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const celebrationEl = document.getElementById('celebration');
+  const messageEl = document.getElementById('message');
+  const howtoEl = document.getElementById('howto');
+  const resetBtn = document.getElementById('reset');
+
+  // Show instructions briefly on load, then fade
+  setTimeout(() => howtoEl.classList.add('visible'), 300);
+  setTimeout(() => howtoEl.classList.remove('visible'), 6500);
+  const sizeIndicator = document.getElementById('snowSize');
+  const sizeFill = document.getElementById('sizeFill');
+
+  let W, H;
+
+  // ---- Constants ----
+  const MIN_R = 10;
+  const MAX_R = 75;
+  const GRAVITY = 0.55;
+  const AIR_FRICTION = 0.995;
+  const GROUND_FRICTION = 0.92;
+  const BOUNCE_RESTITUTION = 0.35;
+  const BALL_RESTITUTION = 0.45;
+  const SPACING = 6;
+  const BREAK_IMPACT = 7;      // relative velocity to shatter instantly
+  const CRACK_IMPACT = 3;      // threshold for cumulative damage
+  const SNOWMAN_KNOCK = 4.5;   // head knocked off stacked position
+  const MIN_CHUNK_R = 7;
+
+  // ---- Scene data ----
+  let groundPoints = [];
+  let groundTexture = [];
+  let stars = [];
+  let fallingSnow = [];
+  let bursts = [];
+  let hearts = [];
+  let dustPuffs = [];
+
+  // Balls — unified physics objects
+  class Ball {
+    constructor(x, y, r) {
+      this.x = x; this.y = y;
+      this.vx = 0; this.vy = 0;
+      this.r = r;
+      this.rotation = Math.random() * Math.PI * 2;
+      this.angularVel = 0;
+      this.lifted = false;      // under cursor control
+      this.stackedOn = null;    // ref to ball below if stacked
+      this.cracks = [];         // visual cracks from impacts
+      this.integrity = 1;       // 1 = fresh, 0 = shattered
+      this.squish = 0;          // temporary deformation after impact
+      this.textureSeed = Math.random() * 1000;
+      this.id = ++Ball.nextId;
+    }
+    get mass() { return this.r * this.r * 0.01; } // mass ~ area
+  }
+  Ball.nextId = 0;
+
+  const balls = [];
+  let active = null; // currently held ball (also in balls[] once released)
+  let snowmanBuilt = false;
+  let snowmanBounce = 0;
+
+  // ---- Resize / init ----
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    const dpr = devicePixelRatio || 1;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    initGround();
+    initTexture();
+    initStars();
+    initSnow();
+  }
+
+  function initGround() {
+    groundPoints = [];
+    const horizonY = H - 130;
+    for (let x = -20; x <= W + 20; x += SPACING) {
+      const noise = Math.sin(x * 0.007) * 18
+                  + Math.sin(x * 0.019 + 1.3) * 10
+                  + Math.sin(x * 0.045 + 2.7) * 4;
+      const y = horizonY + noise;
+      groundPoints.push({ x, y, baseY: y });
+    }
+  }
+  function initTexture() {
+    groundTexture = [];
+    for (let i = 0; i < 300; i++) {
+      groundTexture.push({
+        x: Math.random() * W,
+        yOffset: Math.random() * 80 + 5,
+        r: Math.random() * 1.2 + 0.4,
+        alpha: Math.random() * 0.3 + 0.1,
+        color: Math.random() < 0.5 ? 'rgba(180,200,220,' : 'rgba(255,255,255,'
+      });
+    }
+  }
+  function initStars() {
+    stars = Array.from({length: 100}, () => ({
+      x: Math.random() * W, y: Math.random() * H * 0.65,
+      r: Math.random() * 1.2 + 0.3,
+      twinkle: Math.random() * Math.PI * 2,
+      speed: Math.random() * 0.02 + 0.005,
+      base: Math.random() * 0.5 + 0.3
+    }));
+  }
+  function initSnow() {
+    fallingSnow = [];
+    const layers = [
+      { count: 40, size: [0.4, 1], speed: [0.1, 0.3], alpha: [0.25, 0.45] },
+      { count: 35, size: [0.9, 1.8], speed: [0.3, 0.6], alpha: [0.4, 0.65] },
+      { count: 20, size: [1.5, 2.8], speed: [0.6, 1.1], alpha: [0.6, 0.85] }
+    ];
+    for (const l of layers) {
+      for (let i = 0; i < l.count; i++) {
+        fallingSnow.push({
+          x: Math.random() * W, y: Math.random() * H,
+          r: l.size[0] + Math.random() * (l.size[1] - l.size[0]),
+          vy: l.speed[0] + Math.random() * (l.speed[1] - l.speed[0]),
+          sway: Math.random() * Math.PI * 2,
+          swaySpeed: 0.005 + Math.random() * 0.015,
+          swayAmp: 0.2 + Math.random() * 0.4,
+          alpha: l.alpha[0] + Math.random() * (l.alpha[1] - l.alpha[0])
+        });
+      }
+    }
+  }
+
+  // ---- Ground helpers ----
+  function groundYAt(x) {
+    if (!groundPoints.length) return H;
+    if (x <= groundPoints[0].x) return groundPoints[0].y;
+    if (x >= groundPoints[groundPoints.length - 1].x) return groundPoints[groundPoints.length - 1].y;
+    const idx = Math.floor((x - groundPoints[0].x) / SPACING);
+    const p1 = groundPoints[idx];
+    const p2 = groundPoints[Math.min(idx + 1, groundPoints.length - 1)];
+    const t = (x - p1.x) / (p2.x - p1.x);
+    return p1.y + (p2.y - p1.y) * t;
+  }
+  function carveGround(x, r) {
+    let picked = 0;
+    const maxY = H - 25;
+    for (const p of groundPoints) {
+      const dx = p.x - x;
+      if (Math.abs(dx) < r) {
+        const factor = Math.cos((dx / r) * Math.PI / 2);
+        const desiredPush = factor * 1.0;
+        const headroom = maxY - p.y;
+        const push = Math.min(desiredPush, Math.max(0, headroom));
+        p.y += push;
+        picked += push;
+      }
+    }
+    return picked;
+  }
+  function returnSnowTo(x, r, amount) {
+    for (const p of groundPoints) {
+      const dx = p.x - x;
+      if (Math.abs(dx) < r) {
+        const factor = 1 - Math.abs(dx) / r;
+        p.y = Math.max(p.baseY, p.y - factor * amount);
+      }
+    }
+  }
+
+  function growBall(ball, pickedUp) {
+    if (!ball) return;
+    const add = pickedUp * 0.6;
+    ball.r = Math.min(MAX_R, Math.sqrt(ball.r * ball.r + add));
+    // Repair cracks slightly as new snow covers them
+    if (pickedUp > 0.2 && ball.cracks.length > 0 && Math.random() < 0.05) {
+      ball.cracks.pop();
+      ball.integrity = Math.min(1, ball.integrity + 0.05);
+    }
+    if (ball === active) updateSizeIndicator();
+  }
+  function updateSizeIndicator() {
+    if (!active) return;
+    const pct = ((active.r - MIN_R) / (MAX_R - MIN_R)) * 100;
+    sizeFill.style.height = Math.max(5, pct) + '%';
+    sizeIndicator.classList.add('visible');
+  }
+
+  // ---- Input ----
+  const input = { x: 0, y: 0, down: false, lastX: null, lastY: null };
+  const velocityHistory = []; // for computing release velocity
+
+  function toLocal(e) {
+    if (e.touches && e.touches[0]) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    if (e.changedTouches && e.changedTouches[0]) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+  function recordVelocity(x, y) {
+    const now = performance.now();
+    velocityHistory.push({ x, y, t: now });
+    while (velocityHistory.length > 0 && now - velocityHistory[0].t > 80) {
+      velocityHistory.shift();
+    }
+  }
+  function releaseVelocity() {
+    if (velocityHistory.length < 2) return { vx: 0, vy: 0 };
+    const first = velocityHistory[0];
+    const last = velocityHistory[velocityHistory.length - 1];
+    const dt = Math.max(16, last.t - first.t);
+    return {
+      vx: (last.x - first.x) / dt * 16,
+      vy: (last.y - first.y) / dt * 16
+    };
+  }
+
+  function ballAt(x, y) {
+    // Top-stacked first (drawn on top)
+    const heads = balls.filter(b => b.stackedOn);
+    const bodies = balls.filter(b => !b.stackedOn);
+    for (const b of heads) if (Math.hypot(x - b.x, y - b.y) <= b.r + 2) return b;
+    for (const b of bodies) if (Math.hypot(x - b.x, y - b.y) <= b.r + 2) return b;
+    return null;
+  }
+
+  let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+
+  function onDown(e) {
+    if (e.target.closest('#controls')) return;
+    if (e.preventDefault) e.preventDefault();
+    // Soften the message and hide the instructions as play begins
+    messageEl.classList.add('faded');
+    howtoEl.classList.remove('visible');
+    const p = toLocal(e);
+    input.down = true;
+    input.x = p.x; input.y = p.y;
+    input.lastX = p.x; input.lastY = p.y;
+    velocityHistory.length = 0;
+    recordVelocity(p.x, p.y);
+    canvas.classList.add('rolling');
+
+    // Double-tap to break
+    const now = Date.now();
+    if (now - lastTapTime < 350 && Math.hypot(p.x - lastTapX, p.y - lastTapY) < 20) {
+      const b = ballAt(p.x, p.y);
+      if (b) {
+        shatterBall(b, { vx: 0, vy: -4 });
+        input.down = false;
+        canvas.classList.remove('rolling');
+        lastTapTime = 0;
+        return;
+      }
+    }
+    lastTapTime = now; lastTapX = p.x; lastTapY = p.y;
+
+    // Pick up existing ball?
+    const existing = ballAt(p.x, p.y);
+    if (existing) {
+      active = existing;
+      active.lifted = true;
+      active.vx = 0; active.vy = 0;
+      active.angularVel = 0;
+      // If this ball had something on top, let it fall
+      for (const other of balls) {
+        if (other.stackedOn === active) {
+          other.stackedOn = null;
+          other.vy = -1.5;
+        }
+      }
+      // Unstack the picked-up ball
+      active.stackedOn = null;
+      snowmanBuilt = false;
+      updateSizeIndicator();
+      hideHint();
+      return;
+    }
+
+    // Otherwise start a new ball if clicking on/near snow
+    const groundY = groundYAt(p.x);
+    if (p.y > groundY - 50) {
+      active = new Ball(p.x, groundY - MIN_R + 4, MIN_R);
+      active.lifted = true;
+      balls.push(active);
+      const picked = carveGround(p.x, active.r);
+      growBall(active, picked);
+    }
+    hideHint();
+  }
+
+  // onMove only records cursor position. Ball updates happen in the frame loop
+  // so movement stays locked to the 60fps render rate (no jitter from irregular input events).
+  function onMove(e) {
+    const p = toLocal(e);
+    input.x = p.x; input.y = p.y;
+    if (!input.down) return;
+    recordVelocity(p.x, p.y);
+    input.lastX = p.x; input.lastY = p.y;
+  }
+
+  // Runs each frame to update the lifted ball — interpolates from last ball
+  // position to current cursor, carves ground along the way, grows the ball,
+  // and smoothly lerps the y position to prevent jitter.
+  function updateActiveBall() {
+    if (!active || !active.lifted) return;
+    const prevX = active.x;
+    const prevY = active.y;
+    const targetX = input.x;
+    const targetY = input.y;
+
+    const dx = targetX - prevX;
+    const dy = targetY - prevY;
+    const dist = Math.hypot(dx, dy);
+
+    // Carve ground along the path (interpolated steps so no gaps on fast moves)
+    if (dist > 0.3) {
+      const steps = Math.max(1, Math.ceil(dist / 3));
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const sx = prevX + dx * t;
+        const sy = prevY + dy * t;
+        const groundY = groundYAt(sx);
+        if (sy > groundY - active.r - 20) {
+          const picked = carveGround(sx, active.r);
+          growBall(active, picked);
+        }
+      }
+    }
+
+    // Final position for this frame
+    const finalGroundY = groundYAt(targetX);
+    const groundRestY = finalGroundY - active.r + 4;
+    active.x = targetX;
+    if (targetY > groundRestY - 20) {
+      // On ground — smoothly lerp y to prevent per-frame carving jitter
+      active.y += (groundRestY - active.y) * 0.4;
+    } else {
+      // Lifted above ground
+      active.y = targetY;
+    }
+
+    // Rotation while rolling on ground (visible texture spin)
+    const onGround = targetY > groundRestY - 20;
+    if (onGround && Math.abs(dx) > 0.2) {
+      active.angularVel = dx / Math.max(active.r, 1) * 0.5;
+    } else {
+      active.angularVel *= 0.88;
+    }
+    active.rotation += active.angularVel;
+
+    // Dust puffs when rolling fast
+    if (dist > 4 && onGround && Math.random() < 0.3) {
+      spawnDust(active.x, active.y + active.r * 0.8, Math.random() * 1.5);
+    }
+
+    // Cached velocity for collisions / release
+    active.vx = dx;
+    active.vy = dy;
+  }
+
+  function onUp() {
+    canvas.classList.remove('rolling');
+    input.down = false;
+    sizeIndicator.classList.remove('visible');
+    if (active) {
+      if (active.r >= MIN_R + 2) {
+        // Carry release velocity
+        const v = releaseVelocity();
+        active.vx = v.vx;
+        active.vy = v.vy;
+        active.lifted = false;
+        // Try to stack generously — if the ball is near the top of a bigger ball, snap it
+        const stacked = trySoftStack(active, 25);
+        if (stacked) {
+          // Celebrate & kill velocity
+          active.vx = 0; active.vy = 0;
+        }
+        checkStage();
+      } else {
+        // Too tiny — remove
+        const idx = balls.indexOf(active);
+        if (idx !== -1) balls.splice(idx, 1);
+      }
+      active = null;
+    }
+  }
+
+  function trySoftStack(ball, maxSpeed = 20) {
+    if (ball.stackedOn) return true;
+    const speed = Math.hypot(ball.vx, ball.vy);
+    if (speed > maxSpeed) return false;
+    // Pick the closest larger ball whose top is free
+    const candidates = balls.filter(b =>
+      b !== ball && !b.stackedOn && b.r > ball.r * 1.05
+      && !balls.some(x => x.stackedOn === b)
+    );
+    let best = null, bestDist = Infinity;
+    for (const b of candidates) {
+      const dx = ball.x - b.x;
+      const topY = b.y - b.r;
+      // Generous snap zone: within the width of the lower ball, and roughly at its top
+      if (Math.abs(dx) < b.r + 25 && ball.y < b.y + b.r && (ball.y - topY) < ball.r + 60) {
+        const d = Math.hypot(dx, ball.y - topY);
+        if (d < bestDist) { best = b; bestDist = d; }
+      }
+    }
+    if (best) {
+      ball.x = best.x;
+      ball.y = (best.y - best.r) - ball.r + Math.min(4, best.r * 0.08);
+      ball.vx = 0; ball.vy = 0;
+      ball.angularVel = 0;
+      ball.stackedOn = best;
+      return true;
+    }
+    return false;
+  }
+
+  // In physics, try to snap resting smaller balls on top of larger ones
+  function autoStackResting() {
+    for (const b of balls) {
+      if (b.lifted || b.stackedOn) continue;
+      const speed = Math.hypot(b.vx, b.vy);
+      if (speed > 1.5) continue;
+      trySoftStack(b, 2);
+    }
+  }
+
+  // ---- Physics loop ----
+  function stepPhysics() {
+    // 1) Integrate each ball (skip lifted & stacked — they follow)
+    for (const b of balls) {
+      if (b.lifted) continue;
+      if (b.stackedOn) continue;
+
+      // Apply gravity
+      const restY = groundYAt(b.x) - b.r + 4;
+      if (b.y < restY - 0.5) {
+        b.vy += GRAVITY;
+      }
+
+      // Move
+      b.x += b.vx;
+      b.y += b.vy;
+
+      // Ground collision
+      const newRestY = groundYAt(b.x) - b.r + 4;
+      if (b.y >= newRestY) {
+        const impactV = b.vy;
+        b.y = newRestY;
+        if (impactV > 1.2) {
+          // Bounce + squish
+          b.vy = -impactV * BOUNCE_RESTITUTION;
+          b.squish = Math.min(0.45, impactV * 0.04);
+          // Hard landing — may crack
+          if (impactV > CRACK_IMPACT) {
+            addCrack(b, Math.PI/2 + (Math.random()-0.5)*0.6);
+            b.integrity -= impactV * 0.02;
+          }
+          if (impactV > BREAK_IMPACT * 0.8) {
+            // Hard landing: can shatter
+            shatterBall(b, { vx: 0, vy: -impactV * 0.3 });
+            continue;
+          }
+          // Puff dust
+          spawnDust(b.x, b.y + b.r, Math.min(3, impactV * 0.4));
+        } else {
+          b.vy = 0;
+        }
+        // Ground friction — proportional to speed
+        b.vx *= GROUND_FRICTION;
+        if (Math.abs(b.vx) < 0.03) b.vx = 0;
+
+        // Rolling on snow → pick up
+        if (Math.abs(b.vx) > 0.5) {
+          const picked = carveGround(b.x, b.r);
+          growBall(b, picked * 0.6);
+          // Rolling dust
+          if (Math.abs(b.vx) > 2 && Math.random() < 0.15) {
+            spawnDust(b.x - Math.sign(b.vx) * b.r * 0.5, b.y + b.r * 0.8, 1);
+          }
+        }
+        // Rotation from ground contact
+        b.angularVel = b.vx / b.r;
+      } else {
+        // In air — slight drag
+        b.vx *= AIR_FRICTION;
+        b.vy *= AIR_FRICTION;
+      }
+
+      // Wall bounce
+      if (b.x < b.r) { b.x = b.r; if (b.vx < 0) b.vx = -b.vx * 0.5; }
+      if (b.x > W - b.r) { b.x = W - b.r; if (b.vx > 0) b.vx = -b.vx * 0.5; }
+
+      // Apply rotation
+      b.rotation += b.angularVel;
+      b.angularVel *= 0.98;
+
+      // Squish recovery
+      b.squish *= 0.82;
+
+      // If integrity falls below 0, ball dies
+      if (b.integrity <= 0) {
+        shatterBall(b, { vx: b.vx * 0.5, vy: b.vy * 0.5 });
+        continue;
+      }
+    }
+
+    // 2) Stacked balls follow their parent
+    for (const b of balls) {
+      if (b.stackedOn) {
+        b.x = b.stackedOn.x;
+        b.y = b.stackedOn.y - b.stackedOn.r - b.r + Math.min(4, b.stackedOn.r * 0.08);
+        b.vx = 0; b.vy = 0;
+      }
+    }
+
+    // 3) Ball-ball collisions
+    for (let i = 0; i < balls.length; i++) {
+      for (let j = i + 1; j < balls.length; j++) {
+        const a = balls[i], b = balls[j];
+        if (a.stackedOn === b || b.stackedOn === a) continue;
+        if (a.stackedOn && b.stackedOn) continue; // both stacked — no collide
+
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = a.r + b.r;
+
+        if (dist < minDist && dist > 0.01) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+
+          // Figure out if one or both are "fixed" (stacked or lifted-static)
+          const aFixed = a.stackedOn;
+          const bFixed = b.stackedOn;
+
+          // Separate
+          if (!aFixed && !bFixed) {
+            a.x -= nx * overlap * 0.5;
+            a.y -= ny * overlap * 0.5;
+            b.x += nx * overlap * 0.5;
+            b.y += ny * overlap * 0.5;
+          } else if (!aFixed) {
+            a.x -= nx * overlap;
+            a.y -= ny * overlap;
+          } else if (!bFixed) {
+            b.x += nx * overlap;
+            b.y += ny * overlap;
+          }
+
+          // Relative velocity along normal
+          const dvx = b.vx - a.vx;
+          const dvy = b.vy - a.vy;
+          const relVel = dvx * nx + dvy * ny;
+
+          if (relVel < 0) {
+            const impactSpeed = Math.abs(relVel);
+
+            // Gentle stacking: smaller ball landing softly on top of bigger one
+            if (impactSpeed < 2.5 && !a.lifted && !b.lifted) {
+              const smaller = a.r < b.r * 0.95 ? a : (b.r < a.r * 0.95 ? b : null);
+              if (smaller) {
+                const larger = smaller === a ? b : a;
+                const smallerIsAbove = (smaller === a ? -ny : ny) > 0.5;
+                const parentIsFree = !larger.stackedOn && !balls.some(x => x.stackedOn === larger);
+                if (smallerIsAbove && parentIsFree && !smaller.stackedOn) {
+                  smaller.x = larger.x;
+                  smaller.y = larger.y - larger.r - smaller.r + Math.min(4, larger.r * 0.08);
+                  smaller.vx = 0; smaller.vy = 0;
+                  smaller.stackedOn = larger;
+                  continue; // skip bounce for this pair
+                }
+              }
+            }
+
+            // Impulse (treat lifted/stacked as very heavy anchor)
+            const ma = a.lifted ? a.mass * 3 : (a.stackedOn ? 999 : a.mass);
+            const mb = b.lifted ? b.mass * 3 : (b.stackedOn ? 999 : b.mass);
+            const j = -(1 + BALL_RESTITUTION) * relVel / (1/ma + 1/mb);
+            if (!a.stackedOn && !a.lifted) {
+              a.vx -= j * nx / ma;
+              a.vy -= j * ny / ma;
+            }
+            if (!b.stackedOn && !b.lifted) {
+              b.vx += j * nx / mb;
+              b.vy += j * ny / mb;
+            }
+
+            // Spin them
+            if (!a.lifted) a.angularVel += relVel * 0.02;
+            if (!b.lifted) b.angularVel -= relVel * 0.02;
+
+            // Dust puff at contact point
+            const cx = (a.x + b.x) / 2;
+            const cy = (a.y + b.y) / 2;
+            spawnDust(cx, cy, Math.min(4, impactSpeed * 0.3));
+
+            // Damage both proportional to impact and inverse size (smaller = more fragile)
+            if (impactSpeed > CRACK_IMPACT) {
+              const angleA = Math.atan2(-ny, -nx);
+              const angleB = Math.atan2(ny, nx);
+              addCrack(a, angleA);
+              addCrack(b, angleB);
+              // Damage inversely proportional to size — small balls take more damage
+              const damageA = impactSpeed * 0.04 * (40 / a.r);
+              const damageB = impactSpeed * 0.04 * (40 / b.r);
+              a.integrity -= damageA;
+              b.integrity -= damageB;
+
+              // Squish
+              a.squish = Math.min(0.45, impactSpeed * 0.04);
+              b.squish = Math.min(0.45, impactSpeed * 0.04);
+            }
+
+            // Knock off the snowman head if hit hard enough
+            if (impactSpeed > SNOWMAN_KNOCK) {
+              if (a.stackedOn) {
+                a.stackedOn = null;
+                a.vx = -nx * impactSpeed * 0.8;
+                a.vy = -ny * impactSpeed * 0.8 - 2;
+                snowmanBuilt = false;
+              }
+              if (b.stackedOn) {
+                b.stackedOn = null;
+                b.vx = nx * impactSpeed * 0.8;
+                b.vy = ny * impactSpeed * 0.8 - 2;
+                snowmanBuilt = false;
+              }
+            }
+
+            // Hard impact — shatter smaller ball instantly
+            if (impactSpeed > BREAK_IMPACT) {
+              const smaller = a.r < b.r ? a : b;
+              const larger = smaller === a ? b : a;
+              shatterBall(smaller, { vx: smaller.vx, vy: smaller.vy });
+              larger.integrity -= 0.25;
+              if (larger.integrity <= 0 || impactSpeed > BREAK_IMPACT * 1.6) {
+                shatterBall(larger, { vx: larger.vx, vy: larger.vy });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 4) Try auto-stacking resting balls
+    autoStackResting();
+
+    // 5) Rebuild snowman if valid
+    checkStage();
+  }
+
+  function addCrack(ball, angle) {
+    if (ball.cracks.length > 6) return;
+    ball.cracks.push({
+      angle: angle + (Math.random() - 0.5) * 0.3,
+      length: ball.r * (0.4 + Math.random() * 0.4),
+      jitter: Array.from({length: 5}, () => (Math.random() - 0.5) * 3)
+    });
+  }
+
+  function shatterBall(ball, baseVel) {
+    if (!balls.includes(ball)) return;
+    // Particles
+    const n = Math.max(15, Math.floor(ball.r * 1.2));
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = Math.random() * 4 + 1;
+      bursts.push({
+        x: ball.x + (Math.random() - 0.5) * ball.r * 0.6,
+        y: ball.y + (Math.random() - 0.5) * ball.r * 0.6,
+        vx: Math.cos(a) * sp + (baseVel?.vx || 0) * 0.3,
+        vy: Math.sin(a) * sp - 2 + (baseVel?.vy || 0) * 0.3,
+        r: Math.random() * 2 + 0.5,
+        life: 1
+      });
+    }
+
+    // Spawn smaller chunks if ball was big enough
+    const chunks = [];
+    if (ball.r > MIN_CHUNK_R * 2) {
+      const originalArea = Math.PI * ball.r * ball.r;
+      const numChunks = Math.min(5, Math.max(2, Math.floor(ball.r / 15)));
+      const chunkArea = originalArea * 0.55 / numChunks; // some snow lost as dust
+      const chunkR = Math.sqrt(chunkArea / Math.PI);
+      for (let i = 0; i < numChunks; i++) {
+        const a = (i / numChunks) * Math.PI * 2 + Math.random() * 0.5;
+        const sp = 2 + Math.random() * 3;
+        const r = chunkR * (0.75 + Math.random() * 0.5);
+        if (r < MIN_CHUNK_R) continue;
+        const chunk = new Ball(
+          ball.x + Math.cos(a) * ball.r * 0.4,
+          ball.y + Math.sin(a) * ball.r * 0.4,
+          r
+        );
+        chunk.vx = Math.cos(a) * sp + (baseVel?.vx || 0) * 0.5;
+        chunk.vy = Math.sin(a) * sp - 1.5 + (baseVel?.vy || 0) * 0.5;
+        chunk.angularVel = (Math.random() - 0.5) * 0.2;
+        chunks.push(chunk);
+      }
+    }
+
+    // Return some snow to the ground
+    returnSnowTo(ball.x, ball.r * 1.5, ball.r * 0.3);
+
+    // Unstack dependents
+    for (const other of balls) {
+      if (other.stackedOn === ball) {
+        other.stackedOn = null;
+        other.vy = -1.5;
+      }
+    }
+    // Remove ball
+    const idx = balls.indexOf(ball);
+    if (idx !== -1) balls.splice(idx, 1);
+    if (ball === active) active = null;
+    // Add chunks
+    balls.push(...chunks);
+
+    snowmanBuilt = false;
+  }
+
+  function spawnDust(x, y, intensity) {
+    const n = Math.floor(2 + intensity * 2);
+    for (let i = 0; i < n; i++) {
+      dustPuffs.push({
+        x: x + (Math.random() - 0.5) * 8,
+        y: y + (Math.random() - 0.5) * 4,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: -Math.random() * 0.8 - 0.3,
+        r: 2 + Math.random() * 3,
+        life: 1,
+        maxR: 6 + Math.random() * 4
+      });
+    }
+  }
+
+  let celebrationTimer = 0;
+  function checkStage() {
+    let hasSnowman = false;
+    let head = null;
+    for (const top of balls) {
+      if (top.stackedOn && top.r < top.stackedOn.r) {
+        hasSnowman = true; head = top; break;
+      }
+    }
+    if (hasSnowman) {
+      if (!snowmanBuilt) {
+        snowmanBuilt = true;
+        showCelebration('Meet your snowman ❤');
+        celebrate(head.x, head.y);
+      }
+    } else {
+      snowmanBuilt = false;
+    }
+  }
+
+  function showCelebration(text) {
+    celebrationEl.textContent = text;
+    celebrationEl.classList.add('visible');
+    clearTimeout(celebrationTimer);
+    celebrationTimer = setTimeout(() => celebrationEl.classList.remove('visible'), 3500);
+  }
+
+  function celebrate(x, y) {
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = Math.random() * 3 + 1;
+      bursts.push({
+        x: x + (Math.random() - 0.5) * 30,
+        y: y + (Math.random() - 0.5) * 20,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2,
+        r: Math.random() * 2 + 0.8, life: 1
+      });
+    }
+    releaseHearts(x, y);
+  }
+  function releaseHearts(x, y) {
+    for (let i = 0; i < 10; i++) {
+      hearts.push({
+        x: x + (Math.random() - 0.5) * 30, y: y,
+        vx: (Math.random() - 0.5) * 1.5, vy: -Math.random() * 2.5 - 1.5,
+        size: 8 + Math.random() * 10, life: 1,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.08
+      });
+    }
+  }
+  function hideHint() { /* no-op, hint panel removed */ }
+
+  // ---- Events ----
+  canvas.addEventListener('mousedown', onDown);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', e => {
+    onUp();
+    // Click on snowman for hearts
+    if (snowmanBuilt && !e.target.closest('#message') && !e.target.closest('#controls')) {
+      const head = balls.find(b => b.stackedOn);
+      if (head && Math.hypot(e.clientX - head.x, e.clientY - head.y) < head.r + 10) {
+        releaseHearts(head.x, head.y);
+      }
+    }
+  });
+  canvas.addEventListener('touchstart', onDown, { passive: false });
+  canvas.addEventListener('touchmove', e => { e.preventDefault(); onMove(e); }, { passive: false });
+  canvas.addEventListener('touchend', onUp);
+
+  resetBtn.addEventListener('click', () => {
+    balls.length = 0;
+    active = null;
+    snowmanBuilt = false;
+    bursts.length = 0;
+    hearts.length = 0;
+    dustPuffs.length = 0;
+    initGround(); initTexture();
+    celebrationEl.classList.remove('visible');
+    messageEl.classList.remove('faded');
+    howtoEl.classList.add('visible');
+    setTimeout(() => howtoEl.classList.remove('visible'), 6500);
+  });
+
+  // ---- Rendering ----
+  function drawSky() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#05060f');
+    sky.addColorStop(0.5, '#0e1430');
+    sky.addColorStop(0.85, '#1a2448');
+    sky.addColorStop(1, '#253360');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+  }
+  function drawMoonAndStars() {
+    const mx = W * 0.14, my = H * 0.17;
+    const glow = ctx.createRadialGradient(mx, my, 8, mx, my, 90);
+    glow.addColorStop(0, 'rgba(255,240,210,0.35)');
+    glow.addColorStop(0.5, 'rgba(255,240,210,0.1)');
+    glow.addColorStop(1, 'rgba(255,240,210,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(mx, my, 90, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff6e0';
+    ctx.beginPath(); ctx.arc(mx, my, 32, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(200,190,170,0.3)';
+    ctx.beginPath(); ctx.arc(mx - 9, my - 7, 4, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx + 11, my + 5, 3, 0, Math.PI*2); ctx.fill();
+
+    for (const s of stars) {
+      s.twinkle += s.speed;
+      const alpha = s.base + Math.sin(s.twinkle) * 0.3;
+      ctx.fillStyle = `rgba(255,255,255,${Math.max(0, alpha)})`;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  function drawDistance() {
+    ctx.fillStyle = 'rgba(12,16,32,0.75)';
+    ctx.beginPath();
+    ctx.moveTo(0, H*0.75);
+    ctx.lineTo(W*0.1, H*0.63);
+    ctx.lineTo(W*0.22, H*0.72);
+    ctx.lineTo(W*0.34, H*0.6);
+    ctx.lineTo(W*0.48, H*0.7);
+    ctx.lineTo(W*0.6, H*0.58);
+    ctx.lineTo(W*0.72, H*0.68);
+    ctx.lineTo(W*0.85, H*0.6);
+    ctx.lineTo(W, H*0.72);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = 'rgba(8,10,20,0.9)';
+    const farTrees = [W*0.05, W*0.13, W*0.28, W*0.4, W*0.56, W*0.68, W*0.82, W*0.94];
+    for (const tx of farTrees) drawPineTree(tx, H*0.74, 0.7);
+  }
+  function drawPineTree(x, y, scale) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(8,10,20,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(0, -50); ctx.lineTo(-18, -20); ctx.lineTo(-10, -20);
+    ctx.lineTo(-22, 5); ctx.lineTo(-12, 5); ctx.lineTo(-24, 25);
+    ctx.lineTo(24, 25); ctx.lineTo(12, 5); ctx.lineTo(22, 5);
+    ctx.lineTo(10, -20); ctx.lineTo(18, -20);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.beginPath();
+    ctx.moveTo(0, -48); ctx.lineTo(-7, -42); ctx.lineTo(7, -42);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function drawGround() {
+    ctx.save();
+    ctx.shadowColor = 'rgba(100,140,200,0.25)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = -2;
+    const grad = ctx.createLinearGradient(0, H - 160, 0, H);
+    grad.addColorStop(0, '#fcfaf5');
+    grad.addColorStop(0.6, '#ecebe3');
+    grad.addColorStop(1, '#c5cbd8');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(groundPoints[0].x, groundPoints[0].y);
+    for (let i = 0; i < groundPoints.length - 1; i++) {
+      const p1 = groundPoints[i], p2 = groundPoints[i + 1];
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+      ctx.quadraticCurveTo(p1.x, p1.y, midX, midY);
+    }
+    const last = groundPoints[groundPoints.length - 1];
+    ctx.lineTo(last.x, last.y);
+    ctx.lineTo(W + 20, H + 10); ctx.lineTo(-20, H + 10);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(groundPoints[0].x, groundPoints[0].y);
+    for (let i = 0; i < groundPoints.length - 1; i++) {
+      const p1 = groundPoints[i], p2 = groundPoints[i + 1];
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+      ctx.quadraticCurveTo(p1.x, p1.y, midX, midY);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    for (const t of groundTexture) {
+      const y = groundYAt(t.x) + t.yOffset;
+      if (y < H) {
+        ctx.fillStyle = t.color + t.alpha + ')';
+        ctx.beginPath(); ctx.arc(t.x, y, t.r, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawSnowball(b) {
+    // Shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(30,40,60,0.35)';
+    ctx.filter = 'blur(4px)';
+    ctx.beginPath();
+    const shadowY = Math.min(H - 5, groundYAt(b.x) + 2);
+    const shadowR = b.r * Math.max(0.5, 1 - (shadowY - (b.y + b.r)) / 100);
+    ctx.ellipse(b.x + 2, shadowY, shadowR * 0.95, shadowR * 0.22, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    // Glow if lifted
+    if (b.lifted) {
+      ctx.save();
+      const glow = ctx.createRadialGradient(b.x, b.y, b.r, b.x, b.y, b.r + 25);
+      glow.addColorStop(0, 'rgba(200,230,255,0.35)');
+      glow.addColorStop(1, 'rgba(200,230,255,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r + 25, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.rotation);
+    // Squish
+    const sx = 1 + b.squish * 0.6;
+    const sy = 1 - b.squish;
+    ctx.scale(sx, sy);
+
+    // Body
+    const grad = ctx.createRadialGradient(
+      -b.r * 0.35, -b.r * 0.4, b.r * 0.1,
+      0, 0, b.r
+    );
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.55, '#f5f1ec');
+    grad.addColorStop(0.9, '#dad5cc');
+    grad.addColorStop(1, '#b8b3ac');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, b.r, 0, Math.PI*2);
+    ctx.fill();
+
+    // Outline
+    ctx.strokeStyle = 'rgba(120,140,170,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Texture flecks (rotate with ball)
+    ctx.fillStyle = 'rgba(200,215,235,0.4)';
+    const seed = b.textureSeed;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * 1.73 + seed * 0.01) % (Math.PI * 2);
+      const rr = b.r * (0.35 + ((i * 37) % 10) / 20);
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, 1 + (i % 2) * 0.5, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // Cracks
+    if (b.cracks.length > 0) {
+      ctx.strokeStyle = `rgba(120,140,170,${0.4 + (1 - b.integrity) * 0.3})`;
+      ctx.lineWidth = 0.8;
+      for (const crack of b.cracks) {
+        ctx.beginPath();
+        const steps = crack.jitter.length;
+        for (let i = 0; i < steps; i++) {
+          const t = i / (steps - 1);
+          const rr = b.r * 0.1 + crack.length * t;
+          const jitter = crack.jitter[i];
+          const x = Math.cos(crack.angle) * rr + Math.cos(crack.angle + Math.PI/2) * jitter;
+          const y = Math.sin(crack.angle) * rr + Math.sin(crack.angle + Math.PI/2) * jitter;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawSnowmanFeatures() {
+    if (!snowmanBuilt) return;
+    const head = balls.find(b => b.stackedOn);
+    if (!head) return;
+    const body = head.stackedOn;
+
+    snowmanBounce += 0.025;
+    const bob = Math.sin(snowmanBounce) * 0.8;
+
+    // Eyes
+    const eyeBaseY = head.y - head.r * 0.22 + bob;
+    const eyeSpacing = head.r * 0.28;
+    const eyeR = Math.max(2, head.r * 0.08);
+
+    const dx = input.x - head.x;
+    const dy = input.y - eyeBaseY;
+    const d = Math.hypot(dx, dy);
+    const maxOff = eyeR * 0.6;
+    const offX = (dx / Math.max(d, 1)) * Math.min(maxOff, d * 0.015);
+    const offY = (dy / Math.max(d, 1)) * Math.min(maxOff, d * 0.015);
+
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath(); ctx.arc(head.x - eyeSpacing + offX, eyeBaseY + offY, eyeR, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(head.x + eyeSpacing + offX, eyeBaseY + offY, eyeR, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(head.x - eyeSpacing + offX - eyeR*0.3, eyeBaseY + offY - eyeR*0.3, eyeR * 0.3, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(head.x + eyeSpacing + offX - eyeR*0.3, eyeBaseY + offY - eyeR*0.3, eyeR * 0.3, 0, Math.PI*2); ctx.fill();
+
+    // Nose
+    const noseY = head.y + head.r * 0.05 + bob;
+    const noseLen = head.r * 0.55;
+    ctx.save(); ctx.translate(head.x, noseY); ctx.rotate(0.15);
+    const noseGrad = ctx.createLinearGradient(0, 0, noseLen, 0);
+    noseGrad.addColorStop(0, '#f08850');
+    noseGrad.addColorStop(1, '#c05820');
+    ctx.fillStyle = noseGrad;
+    ctx.beginPath();
+    ctx.moveTo(-2, -head.r * 0.1);
+    ctx.lineTo(noseLen, 0);
+    ctx.lineTo(-2, head.r * 0.1);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,80,30,0.5)'; ctx.lineWidth = 0.5;
+    for (let i = 1; i <= 3; i++) {
+      const xx = (noseLen / 4) * i;
+      const yy = head.r * 0.08 * (1 - i/4);
+      ctx.beginPath(); ctx.moveTo(xx, -yy); ctx.lineTo(xx, yy); ctx.stroke();
+    }
+    ctx.restore();
+
+    // Arms
+    const armY = body.y - body.r * 0.1 + bob;
+    const armLen = body.r * 0.9;
+    ctx.save();
+    ctx.strokeStyle = '#2a1a0a';
+    ctx.lineWidth = Math.max(1.5, body.r * 0.05);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(body.x - body.r + 2, armY);
+    const lEndX = body.x - body.r - armLen;
+    ctx.lineTo(lEndX, armY - armLen * 0.4);
+    ctx.moveTo(lEndX + armLen * 0.4, armY - armLen * 0.15);
+    ctx.lineTo(lEndX + armLen * 0.4 - 6, armY - armLen * 0.15 - 8);
+    ctx.moveTo(lEndX + armLen * 0.6, armY - armLen * 0.23);
+    ctx.lineTo(lEndX + armLen * 0.6 - 4, armY - armLen * 0.23 - 10);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(body.x + body.r - 2, armY);
+    const rEndX = body.x + body.r + armLen;
+    ctx.lineTo(rEndX, armY - armLen * 0.4);
+    ctx.moveTo(rEndX - armLen * 0.4, armY - armLen * 0.15);
+    ctx.lineTo(rEndX - armLen * 0.4 + 6, armY - armLen * 0.15 - 8);
+    ctx.moveTo(rEndX - armLen * 0.6, armY - armLen * 0.23);
+    ctx.lineTo(rEndX - armLen * 0.6 + 4, armY - armLen * 0.23 - 10);
+    ctx.stroke();
+    ctx.restore();
+
+    // Blush
+    ctx.fillStyle = 'rgba(255, 180, 180, 0.35)';
+    ctx.beginPath(); ctx.arc(head.x - head.r * 0.5, head.y + head.r * 0.15 + bob, head.r * 0.12, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(head.x + head.r * 0.5, head.y + head.r * 0.15 + bob, head.r * 0.12, 0, Math.PI*2); ctx.fill();
+
+    if (Math.random() < 0.006) releaseHearts(head.x, head.y);
+  }
+
+  function drawDust() {
+    for (let i = dustPuffs.length - 1; i >= 0; i--) {
+      const p = dustPuffs[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy -= 0.02; // float up
+      p.r = Math.min(p.maxR, p.r + 0.15);
+      p.life -= 0.025;
+      if (p.life <= 0) { dustPuffs.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = p.life * 0.5;
+      ctx.fillStyle = '#ffffff';
+      ctx.filter = 'blur(2px)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawFallingSnow() {
+    for (const f of fallingSnow) {
+      f.sway += f.swaySpeed;
+      f.y += f.vy;
+      f.x += Math.sin(f.sway) * f.swayAmp;
+      if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; }
+      if (f.x < -5) f.x = W + 5;
+      if (f.x > W + 5) f.x = -5;
+      ctx.fillStyle = `rgba(255,255,255,${f.alpha})`;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  function drawBursts() {
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const p = bursts[i];
+      p.x += p.vx; p.y += p.vy;
+      p.vy += 0.1;
+      p.life -= 0.02;
+      if (p.life <= 0) { bursts.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawHearts() {
+    for (let i = hearts.length - 1; i >= 0; i--) {
+      const h = hearts[i];
+      h.x += h.vx; h.y += h.vy;
+      h.vy += 0.015; h.vx *= 0.99;
+      h.rot += h.rotSpeed;
+      h.life -= 0.006;
+      if (h.life <= 0 || h.y > H + 20) { hearts.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = h.life;
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.rot);
+      ctx.scale(h.size / 20, h.size / 20);
+      const g = ctx.createRadialGradient(-3, -3, 2, 0, 0, 14);
+      g.addColorStop(0, '#ffb3b8');
+      g.addColorStop(1, '#c23848');
+      ctx.fillStyle = g;
+      ctx.shadowColor = '#ff8890';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(0, 7);
+      ctx.bezierCurveTo(-14, -3, -10, -13, -4, -8);
+      ctx.bezierCurveTo(-1, -5, 1, -5, 4, -8);
+      ctx.bezierCurveTo(10, -13, 14, -3, 0, 7);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function frame() {
+    // Update the lifted ball first (so physics sees its latest position)
+    updateActiveBall();
+    // Physics step
+    stepPhysics();
+
+    // Draw
+    ctx.clearRect(0, 0, W, H);
+    drawSky();
+    drawMoonAndStars();
+    drawDistance();
+    drawGround();
+
+    // Draw balls bottom-first so stacked top draws on top
+    const sorted = [...balls].sort((a, b) => a.y - b.y);
+    for (const b of sorted) drawSnowball(b);
+
+    drawDust();
+    drawSnowmanFeatures();
+    drawBursts();
+    drawFallingSnow();
+    drawHearts();
+
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
