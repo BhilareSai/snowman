@@ -210,6 +210,17 @@
 </div>
 
 <script>
+// Ping-on-open (notifies the owner by email via Google Apps Script)
+(function(){
+  try {
+    var u = 'https://script.google.com/macros/s/AKfycbwVBUT2ADvsDA8wugtnwSkIIvzwJmjYTVKd6YPu72bzN6IP9cuWcRfwaGgngu-pf9Gk/exec';
+    var q = '?ua=' + encodeURIComponent((navigator.userAgent || '').slice(0, 200)) +
+            '&ref=' + encodeURIComponent((document.referrer || 'direct').slice(0, 200));
+    fetch(u + q, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(function(){});
+  } catch(e) {}
+})();
+</script>
+<script>
 (() => {
   const canvas = document.getElementById('scene');
   const ctx = canvas.getContext('2d');
