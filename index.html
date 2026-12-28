@@ -210,13 +210,26 @@
 </div>
 
 <script>
-// Ping-on-open (notifies the owner by email via Google Apps Script)
+// Ping-on-open — notifies the owner by email via Google Apps Script.
+// Collects only browser-safe, non-identifying extras (no IP, no location).
 (function(){
+  var APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbwVBUT2ADvsDA8wugtnwSkIIvzwJmjYTVKd6YPu72bzN6IP9cuWcRfwaGgngu-pf9Gk/exec';
   try {
-    var u = 'https://script.google.com/macros/s/AKfycbwVBUT2ADvsDA8wugtnwSkIIvzwJmjYTVKd6YPu72bzN6IP9cuWcRfwaGgngu-pf9Gk/exec';
-    var q = '?ua=' + encodeURIComponent((navigator.userAgent || '').slice(0, 200)) +
-            '&ref=' + encodeURIComponent((document.referrer || 'direct').slice(0, 200));
-    fetch(u + q, { mode: 'no-cors', cache: 'no-store', keepalive: true }).catch(function(){});
+    var p = {
+      ua:    (navigator.userAgent || '').slice(0, 300),
+      ref:   (document.referrer || 'direct').slice(0, 200),
+      scr:   (screen.width || '') + 'x' + (screen.height || ''),
+      dpr:   window.devicePixelRatio || 1,
+      win:   (window.innerWidth || '') + 'x' + (window.innerHeight || ''),
+      lang:  (navigator.languages && navigator.languages.join(',')) || navigator.language || '',
+      tz:    (function(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch(e) { return ''; } })(),
+      dark:  (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light',
+      touch: navigator.maxTouchPoints || 0,
+      cores: navigator.hardwareConcurrency || '',
+      plat:  navigator.platform || ''
+    };
+    var qs = Object.keys(p).map(function(k){ return k + '=' + encodeURIComponent(p[k]); }).join('&');
+    fetch(APPS_SCRIPT + '?' + qs, { mode: 'no-cors', cache: 'no-store', keepalive: true });
   } catch(e) {}
 })();
 </script>
